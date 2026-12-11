@@ -213,3 +213,43 @@ test('subscribe fires after changes', async () => {
   await store.toggleDone('2026-12-14', a.id);
   assert.equal(n, 1);
 });
+
+test('overlapping toggleDone calls keep both ticks', async () => {
+  const { store } = await fresh();
+  const a = await store.saveTask({ title: 'A', weekdays: ALL });
+  const b = await store.saveTask({ title: 'B', weekdays: ALL });
+  await Promise.all([store.toggleDone('2026-12-14', a.id), store.toggleDone('2026-12-14', b.id)]);
+  assert.deepEqual(store.itemsFor('2026-12-14').map((i) => i.done), [true, true]);
+});
+
+test('overlapping addForDay calls keep both, and a rejection does not block later calls', async () => {
+  const { store } = await fresh();
+  const results = await Promise.allSettled([
+    store.addForDay('2026-12-17', { title: 'X' }),
+    store.addForDay('2026-12-17', { title: ' ' }),
+    store.addForDay('2026-12-17', { title: 'Y' }),
+  ]);
+  assert.deepEqual(results.map((r) => r.status), ['fulfilled', 'rejected', 'fulfilled']);
+  assert.deepEqual(titles(store.itemsFor('2026-12-17')), ['X', 'Y']);
+});
+
+test('a mutation on a new day still fills the gap before ensureDays runs', async () => {
+  const { store } = await fresh();
+  await store.saveTask({ title: 'A', weekdays: ALL });
+  now = new Date(2026, 11, 17, 9);
+  await store.saveTask({ title: 'B', weekdays: ALL });
+  await store.ensureDays();
+  assert.deepEqual([...store.state.days.keys()].sort(), ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']);
+  assert.deepEqual(titles(store.itemsFor('2026-12-15')), ['A', 'B']);
+});
+
+test('importBackup normalises a meta without key', async () => {
+  const { store, repo } = await fresh();
+  const data = store.exportData();
+  data.meta = { lastBackupAt: '2026-12-01T00:00:00.000Z' };
+  await store.importBackup(data);
+  assert.equal(store.state.meta.lastBackupAt, '2026-12-01T00:00:00.000Z');
+  assert.equal(store.state.meta.key, 'meta');
+  const { store: second } = await fresh(repo);
+  assert.equal(second.state.meta.lastBackupAt, '2026-12-01T00:00:00.000Z');
+});

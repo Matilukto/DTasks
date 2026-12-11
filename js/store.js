@@ -17,6 +17,15 @@ export function createStore(repo, clock = () => new Date()) {
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn());
 
+  // Every mutator runs one at a time, so overlapping calls never build on stale state.
+  // A rejected call rejects for its caller but does not block later calls.
+  let queue = Promise.resolve();
+  const serial = (fn) => (...args) => {
+    const run = queue.then(() => fn(...args), () => fn(...args));
+    queue = run.catch(() => {});
+    return run;
+  };
+
   const todayKey = () => dayKey(clock());
   const liveTagsById = () => new Map(state.tags.filter((t) => !t.deletedAt).map((t) => [t.id, t]));
   const plan = (date) => planForDate(date, state.tasks, state.overrides.get(date) ?? null, liveTagsById());
@@ -26,12 +35,26 @@ export function createStore(repo, clock = () => new Date()) {
     state.days.set(day.date, day);
   }
 
-  // Rebuild today's snapshot from the current plan, keeping ticks. Returns true if it changed.
+  // Store a nothing-done snapshot for every day after the latest stored day, up to yesterday.
+  async function fillGap() {
+    if (state.days.size === 0) return false;
+    const today = todayKey();
+    const latest = [...state.days.keys()].sort().at(-1);
+    if (latest >= today) return false;
+    for (let n = 1; n < daysBetween(latest, today); n++) {
+      const date = addDays(latest, n);
+      await saveDay({ date, items: plan(date) });
+    }
+    return daysBetween(latest, today) > 1;
+  }
+
+  // Rebuild today's snapshot from the current plan, keeping ticks. Returns true if anything changed.
   async function refreshToday() {
+    const filled = await fillGap();
     const date = todayKey();
     const old = state.days.get(date);
     const items = mergeSnapshot(old?.items ?? [], plan(date));
-    if (old && JSON.stringify(old.items) === JSON.stringify(items)) return false;
+    if (old && JSON.stringify(old.items) === JSON.stringify(items)) return filled;
     await saveDay({ date, items });
     return true;
   }
@@ -58,7 +81,7 @@ export function createStore(repo, clock = () => new Date()) {
   const emptyOverride = (date) => ({ date, skipped: [], renamed: {}, added: [] });
   const cloneOverride = (date) => structuredClone(state.overrides.get(date) ?? emptyOverride(date));
 
-  async function load() {
+  async function loadInner() {
     const [tags, tasks, overrides, days, metas] = await Promise.all(
       ['tags', 'tasks', 'overrides', 'days', 'meta'].map((s) => repo.getAll(s)),
     );
@@ -71,20 +94,7 @@ export function createStore(repo, clock = () => new Date()) {
   }
 
   async function ensureDays() {
-    const today = todayKey();
-    let changed = false;
-    if (state.days.size > 0) {
-      const latest = [...state.days.keys()].sort().at(-1);
-      if (latest < today) {
-        for (let n = 1; n < daysBetween(latest, today); n++) {
-          const date = addDays(latest, n);
-          await saveDay({ date, items: plan(date) });
-          changed = true;
-        }
-      }
-    }
-    if (await refreshToday()) changed = true;
-    if (changed) emit();
+    if (await refreshToday()) emit();
   }
 
   function itemsFor(dateKey) {
@@ -271,8 +281,8 @@ export function createStore(repo, clock = () => new Date()) {
   async function importBackup(data) {
     const ok = data && ['tags', 'tasks', 'overrides', 'days'].every((k) => Array.isArray(data[k]));
     if (!ok) throw new Error(NOT_VALID);
-    await repo.replaceAll({ ...data, meta: data.meta ?? defaultMeta() });
-    await load();
+    await repo.replaceAll({ ...data, meta: { ...defaultMeta(), ...data.meta, key: 'meta' } });
+    await loadInner();
     emit();
   }
 
@@ -282,9 +292,23 @@ export function createStore(repo, clock = () => new Date()) {
   }
 
   return {
-    state, load, todayKey, ensureDays, itemsFor, toggleDone, renamePastItem,
-    saveTask, deleteTask, moveTask, skipForDay, renameForDay, addForDay, removeAdded,
-    clearOverride, customDates, saveTag, deleteTag, markBackedUp, dismissBanner,
-    exportData, importBackup, subscribe,
+    state, todayKey, itemsFor, customDates, exportData, subscribe,
+    load: serial(loadInner),
+    ensureDays: serial(ensureDays),
+    toggleDone: serial(toggleDone),
+    renamePastItem: serial(renamePastItem),
+    saveTask: serial(saveTask),
+    deleteTask: serial(deleteTask),
+    moveTask: serial(moveTask),
+    skipForDay: serial(skipForDay),
+    renameForDay: serial(renameForDay),
+    addForDay: serial(addForDay),
+    removeAdded: serial(removeAdded),
+    clearOverride: serial(clearOverride),
+    saveTag: serial(saveTag),
+    deleteTag: serial(deleteTag),
+    markBackedUp: serial(markBackedUp),
+    dismissBanner: serial(dismissBanner),
+    importBackup: serial(importBackup),
   };
 }
