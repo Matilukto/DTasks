@@ -1,0 +1,290 @@
+// App store: all state and every change. UI code calls only this.
+import { dayKey, addDays, daysBetween } from './dates.js';
+import { planForDate, mergeSnapshot, countChanges } from './plan.js';
+import { nextColor } from './palette.js';
+import { defaultMeta } from './backup.js';
+
+const NOT_VALID = 'Not a valid backup file';
+
+export function createStore(repo, clock = () => new Date()) {
+  const state = {
+    tags: [],
+    tasks: [],
+    overrides: new Map(),
+    days: new Map(),
+    meta: defaultMeta(),
+  };
+  const listeners = new Set();
+  const emit = () => listeners.forEach((fn) => fn());
+
+  const todayKey = () => dayKey(clock());
+  const liveTagsById = () => new Map(state.tags.filter((t) => !t.deletedAt).map((t) => [t.id, t]));
+  const plan = (date) => planForDate(date, state.tasks, state.overrides.get(date) ?? null, liveTagsById());
+
+  async function saveDay(day) {
+    await repo.put('days', day);
+    state.days.set(day.date, day);
+  }
+
+  // Rebuild today's snapshot from the current plan, keeping ticks. Returns true if it changed.
+  async function refreshToday() {
+    const date = todayKey();
+    const old = state.days.get(date);
+    const items = mergeSnapshot(old?.items ?? [], plan(date));
+    if (old && JSON.stringify(old.items) === JSON.stringify(items)) return false;
+    await saveDay({ date, items });
+    return true;
+  }
+
+  async function finish(refresh = true) {
+    if (refresh) await refreshToday();
+    emit();
+  }
+
+  function requirePlannable(dateKey) {
+    if (dateKey < todayKey()) throw new Error('Past days cannot be planned');
+  }
+
+  async function saveOverride(date, override) {
+    if (countChanges(override) === 0) {
+      await repo.remove('overrides', date);
+      state.overrides.delete(date);
+    } else {
+      await repo.put('overrides', override);
+      state.overrides.set(date, override);
+    }
+  }
+
+  const emptyOverride = (date) => ({ date, skipped: [], renamed: {}, added: [] });
+  const cloneOverride = (date) => structuredClone(state.overrides.get(date) ?? emptyOverride(date));
+
+  async function load() {
+    const [tags, tasks, overrides, days, metas] = await Promise.all(
+      ['tags', 'tasks', 'overrides', 'days', 'meta'].map((s) => repo.getAll(s)),
+    );
+    state.tags = tags;
+    state.tasks = tasks;
+    state.overrides = new Map(overrides.map((o) => [o.date, o]));
+    state.days = new Map(days.map((d) => [d.date, d]));
+    state.meta = metas.find((m) => m.key === 'meta') ?? defaultMeta();
+    await ensureDays();
+  }
+
+  async function ensureDays() {
+    const today = todayKey();
+    let changed = false;
+    if (state.days.size > 0) {
+      const latest = [...state.days.keys()].sort().at(-1);
+      if (latest < today) {
+        for (let n = 1; n < daysBetween(latest, today); n++) {
+          const date = addDays(latest, n);
+          await saveDay({ date, items: plan(date) });
+          changed = true;
+        }
+      }
+    }
+    if (await refreshToday()) changed = true;
+    if (changed) emit();
+  }
+
+  function itemsFor(dateKey) {
+    const stored = state.days.get(dateKey);
+    if (dateKey <= todayKey()) return stored ? stored.items : dateKey === todayKey() ? plan(dateKey) : [];
+    return plan(dateKey);
+  }
+
+  async function toggleDone(dateKey, itemId) {
+    if (dateKey > todayKey()) throw new Error('Cannot tick a future day');
+    const day = state.days.get(dateKey);
+    const item = day?.items.find((i) => i.id === itemId);
+    if (!item) throw new Error('No such item');
+    await saveDay({ ...day, items: day.items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)) });
+    emit();
+  }
+
+  async function renamePastItem(dateKey, itemId, title) {
+    if (dateKey >= todayKey()) throw new Error('Only past days can be renamed here');
+    const day = state.days.get(dateKey);
+    if (!day?.items.some((i) => i.id === itemId)) throw new Error('No such item');
+    const clean = title.trim();
+    if (!clean) throw new Error('Title is required');
+    await saveDay({ ...day, items: day.items.map((i) => (i.id === itemId ? { ...i, title: clean } : i)) });
+    emit();
+  }
+
+  async function saveTask({ id, title, weekdays, tagId = null }) {
+    const clean = (title ?? '').trim();
+    if (!clean) throw new Error('Title is required');
+    const days = [...new Set(weekdays ?? [])].sort((a, b) => a - b);
+    if (days.length === 0) throw new Error('Pick at least one day');
+    let task = id ? state.tasks.find((t) => t.id === id) : null;
+    if (task) {
+      task = { ...task, title: clean, weekdays: days, tagId: tagId ?? null };
+      state.tasks = state.tasks.map((t) => (t.id === id ? task : t));
+    } else {
+      const order = state.tasks.reduce((m, t) => Math.max(m, t.order), -1) + 1;
+      task = {
+        id: id ?? crypto.randomUUID(),
+        title: clean,
+        weekdays: days,
+        tagId: tagId ?? null,
+        order,
+        createdAt: clock().toISOString(),
+      };
+      state.tasks = [...state.tasks, task];
+    }
+    await repo.put('tasks', task);
+    await finish();
+    return task;
+  }
+
+  async function deleteTask(id) {
+    const task = state.tasks.find((t) => t.id === id);
+    if (!task) return;
+    const next = { ...task, deletedAt: clock().toISOString() };
+    await repo.put('tasks', next);
+    state.tasks = state.tasks.map((t) => (t.id === id ? next : t));
+    await finish();
+  }
+
+  async function moveTask(id, dir) {
+    const live = state.tasks.filter((t) => !t.deletedAt).sort((a, b) => a.order - b.order);
+    const i = live.findIndex((t) => t.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= live.length) return;
+    const a = { ...live[i], order: live[j].order };
+    const b = { ...live[j], order: live[i].order };
+    await repo.put('tasks', a);
+    await repo.put('tasks', b);
+    state.tasks = state.tasks.map((t) => (t.id === a.id ? a : t.id === b.id ? b : t));
+    await finish();
+  }
+
+  async function skipForDay(dateKey, taskId, skipped) {
+    requirePlannable(dateKey);
+    const o = cloneOverride(dateKey);
+    o.skipped = o.skipped.filter((id) => id !== taskId);
+    if (skipped) o.skipped.push(taskId);
+    await saveOverride(dateKey, o);
+    await finish();
+  }
+
+  async function renameForDay(dateKey, taskId, title) {
+    requirePlannable(dateKey);
+    const o = cloneOverride(dateKey);
+    const clean = (title ?? '').trim();
+    if (clean) o.renamed[taskId] = clean;
+    else delete o.renamed[taskId];
+    await saveOverride(dateKey, o);
+    await finish();
+  }
+
+  async function addForDay(dateKey, { title, tagId = null }) {
+    requirePlannable(dateKey);
+    const clean = (title ?? '').trim();
+    if (!clean) throw new Error('Title is required');
+    const o = cloneOverride(dateKey);
+    const id = crypto.randomUUID();
+    o.added.push({ id, title: clean, tagId: tagId ?? null });
+    await saveOverride(dateKey, o);
+    await finish();
+    return id;
+  }
+
+  async function removeAdded(dateKey, addedId) {
+    requirePlannable(dateKey);
+    const o = cloneOverride(dateKey);
+    o.added = o.added.filter((a) => a.id !== addedId);
+    await saveOverride(dateKey, o);
+    await finish();
+  }
+
+  async function clearOverride(dateKey) {
+    requirePlannable(dateKey);
+    await saveOverride(dateKey, emptyOverride(dateKey));
+    await finish();
+  }
+
+  function customDates() {
+    const today = todayKey();
+    return [...state.overrides.values()]
+      .filter((o) => o.date >= today)
+      .map((o) => ({ date: o.date, changes: countChanges(o) }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
+  async function saveTag({ id, name, color }) {
+    const clean = (name ?? '').trim();
+    if (!clean) throw new Error('Name is required');
+    const existing = id ? state.tags.find((t) => t.id === id) : null;
+    let tag;
+    if (existing) {
+      tag = { ...existing, name: clean, color: color ?? existing.color };
+      state.tags = state.tags.map((t) => (t.id === id ? tag : t));
+    } else {
+      tag = { id: id ?? crypto.randomUUID(), name: clean, color: color ?? nextColor(state.tags) };
+      state.tags = [...state.tags, tag];
+    }
+    await repo.put('tags', tag);
+    await finish();
+    return tag;
+  }
+
+  async function deleteTag(id) {
+    const tag = state.tags.find((t) => t.id === id);
+    if (!tag) return;
+    const next = { ...tag, deletedAt: clock().toISOString() };
+    await repo.put('tags', next);
+    state.tags = state.tags.map((t) => (t.id === id ? next : t));
+    for (const task of state.tasks.filter((t) => t.tagId === id)) {
+      const cleared = { ...task, tagId: null };
+      await repo.put('tasks', cleared);
+      state.tasks = state.tasks.map((t) => (t.id === task.id ? cleared : t));
+    }
+    const today = todayKey();
+    for (const o of [...state.overrides.values()]) {
+      if (o.date < today || !o.added.some((a) => a.tagId === id)) continue;
+      await saveOverride(o.date, { ...o, added: o.added.map((a) => (a.tagId === id ? { ...a, tagId: null } : a)) });
+    }
+    await finish();
+  }
+
+  async function saveMeta(patch) {
+    state.meta = { ...state.meta, ...patch };
+    await repo.put('meta', state.meta);
+    emit();
+  }
+
+  const markBackedUp = () => saveMeta({ lastBackupAt: clock().toISOString() });
+  const dismissBanner = () => saveMeta({ bannerDismissedOn: todayKey() });
+
+  function exportData() {
+    return structuredClone({
+      tags: state.tags,
+      tasks: state.tasks,
+      overrides: [...state.overrides.values()],
+      days: [...state.days.values()],
+      meta: state.meta,
+    });
+  }
+
+  async function importBackup(data) {
+    const ok = data && ['tags', 'tasks', 'overrides', 'days'].every((k) => Array.isArray(data[k]));
+    if (!ok) throw new Error(NOT_VALID);
+    await repo.replaceAll({ ...data, meta: data.meta ?? defaultMeta() });
+    await load();
+    emit();
+  }
+
+  function subscribe(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  return {
+    state, load, todayKey, ensureDays, itemsFor, toggleDone, renamePastItem,
+    saveTask, deleteTask, moveTask, skipForDay, renameForDay, addForDay, removeAdded,
+    clearOverride, customDates, saveTag, deleteTag, markBackedUp, dismissBanner,
+    exportData, importBackup, subscribe,
+  };
+}
