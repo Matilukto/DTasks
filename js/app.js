@@ -13,8 +13,8 @@ const TABS = [
 const loaders = {
   today: () => import('./ui/today.js'),
   plan: () => import('./ui/plan.js'),
-  // Later tasks replace these with ./ui/history.js and settings.js.
-  history: async () => placeholder('History'),
+  history: () => import('./ui/history.js'),
+  // A later task replaces this with ./ui/settings.js.
   settings: async () => placeholder('Settings'),
 };
 
