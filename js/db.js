@@ -16,34 +16,51 @@ const txDone = (tx) =>
     tx.onabort = () => reject(tx.error ?? new Error('Transaction aborted'));
   });
 
-export async function openIdbRepo(name = 'daily-tasks') {
-  const db = await new Promise((resolve, reject) => {
+function openDb(name) {
+  return new Promise((resolve, reject) => {
     const req = indexedDB.open(name, 1);
     req.onupgradeneeded = () => {
       for (const [store, keyPath] of Object.entries(STORES)) req.result.createObjectStore(store, { keyPath });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Let a deleteDatabase or future upgrade from another tab proceed.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
-  // Let a deleteDatabase or future upgrade from another tab proceed.
-  db.onversionchange = () => db.close();
+}
+
+export async function openIdbRepo(name = 'daily-tasks') {
+  let db = await openDb(name);
+
+  // If the connection was closed (versionchange, or iOS dropping it after a long suspend),
+  // db.transaction throws InvalidStateError. Reopen once and retry.
+  async function withDb(op) {
+    try {
+      return await op(db);
+    } catch (e) {
+      if (e?.name !== 'InvalidStateError') throw e;
+      db = await openDb(name);
+      return op(db);
+    }
+  }
 
   return {
-    async getAll(store) {
-      return asPromise(db.transaction(store, 'readonly').objectStore(store).getAll());
-    },
-    async put(store, value) {
-      const tx = db.transaction(store, 'readwrite');
+    getAll: (store) => withDb((d) => asPromise(d.transaction(store, 'readonly').objectStore(store).getAll())),
+    put: (store, value) => withDb(async (d) => {
+      const tx = d.transaction(store, 'readwrite');
       tx.objectStore(store).put(value);
       await txDone(tx);
-    },
-    async remove(store, key) {
-      const tx = db.transaction(store, 'readwrite');
+    }),
+    remove: (store, key) => withDb(async (d) => {
+      const tx = d.transaction(store, 'readwrite');
       tx.objectStore(store).delete(key);
       await txDone(tx);
-    },
-    async replaceAll(src) {
-      const tx = db.transaction(NAMES, 'readwrite');
+    }),
+    replaceAll: (src) => withDb(async (d) => {
+      const tx = d.transaction(NAMES, 'readwrite');
       const done = txDone(tx);
       try {
         for (const store of NAMES) {
@@ -58,7 +75,7 @@ export async function openIdbRepo(name = 'daily-tasks') {
         throw e;
       }
       await done;
-    },
+    }),
     close: () => db.close(),
   };
 }

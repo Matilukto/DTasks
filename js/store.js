@@ -20,8 +20,14 @@ export function createStore(repo, clock = () => new Date()) {
   // Every mutator runs one at a time, so overlapping calls never build on stale state.
   // A rejected call rejects for its caller but does not block later calls.
   let queue = Promise.resolve();
-  const serial = (fn) => (...args) => {
-    const run = queue.then(() => fn(...args), () => fn(...args));
+  // Before each mutation (unless prep is false) the day is brought up to date, so a tick after 3 am
+  // never lands in a missing day and a new task never leaks into the days that get filled.
+  const serial = (fn, { prep = true } = {}) => (...args) => {
+    const exec = async () => {
+      if (prep) await refreshToday();
+      return fn(...args);
+    };
+    const run = queue.then(exec, exec);
     queue = run.catch(() => {});
     return run;
   };
@@ -128,9 +134,9 @@ export function createStore(repo, clock = () => new Date()) {
     const days = [...new Set(weekdays ?? [])].sort((a, b) => a - b);
     if (days.length === 0) throw new Error('Pick at least one day');
     let task = id ? state.tasks.find((t) => t.id === id) : null;
-    if (task) {
+    const editing = Boolean(task);
+    if (editing) {
       task = { ...task, title: clean, weekdays: days, tagId: tagId ?? null };
-      state.tasks = state.tasks.map((t) => (t.id === id ? task : t));
     } else {
       const order = state.tasks.reduce((m, t) => Math.max(m, t.order), -1) + 1;
       task = {
@@ -141,9 +147,9 @@ export function createStore(repo, clock = () => new Date()) {
         order,
         createdAt: clock().toISOString(),
       };
-      state.tasks = [...state.tasks, task];
     }
     await repo.put('tasks', task);
+    state.tasks = editing ? state.tasks.map((t) => (t.id === id ? task : t)) : [...state.tasks, task];
     await finish();
     return task;
   }
@@ -183,7 +189,8 @@ export function createStore(repo, clock = () => new Date()) {
     requirePlannable(dateKey);
     const o = cloneOverride(dateKey);
     const clean = (title ?? '').trim();
-    if (clean) o.renamed[taskId] = clean;
+    const original = state.tasks.find((t) => t.id === taskId)?.title;
+    if (clean && clean !== original) o.renamed[taskId] = clean;
     else delete o.renamed[taskId];
     await saveOverride(dateKey, o);
     await finish();
@@ -228,14 +235,10 @@ export function createStore(repo, clock = () => new Date()) {
     if (!clean) throw new Error('Name is required');
     const existing = id ? state.tags.find((t) => t.id === id) : null;
     let tag;
-    if (existing) {
-      tag = { ...existing, name: clean, color: color ?? existing.color };
-      state.tags = state.tags.map((t) => (t.id === id ? tag : t));
-    } else {
-      tag = { id: id ?? crypto.randomUUID(), name: clean, color: color ?? nextColor(state.tags) };
-      state.tags = [...state.tags, tag];
-    }
+    if (existing) tag = { ...existing, name: clean, color: color ?? existing.color };
+    else tag = { id: id ?? crypto.randomUUID(), name: clean, color: color ?? nextColor(state.tags) };
     await repo.put('tags', tag);
+    state.tags = existing ? state.tags.map((t) => (t.id === id ? tag : t)) : [...state.tags, tag];
     await finish();
     return tag;
   }
@@ -260,8 +263,9 @@ export function createStore(repo, clock = () => new Date()) {
   }
 
   async function saveMeta(patch) {
-    state.meta = { ...state.meta, ...patch };
-    await repo.put('meta', state.meta);
+    const next = { ...state.meta, ...patch };
+    await repo.put('meta', next);
+    state.meta = next;
     emit();
   }
 
@@ -293,7 +297,7 @@ export function createStore(repo, clock = () => new Date()) {
 
   return {
     state, todayKey, itemsFor, customDates, exportData, subscribe,
-    load: serial(loadInner),
+    load: serial(loadInner, { prep: false }),
     ensureDays: serial(ensureDays),
     toggleDone: serial(toggleDone),
     renamePastItem: serial(renamePastItem),
@@ -309,6 +313,6 @@ export function createStore(repo, clock = () => new Date()) {
     deleteTag: serial(deleteTag),
     markBackedUp: serial(markBackedUp),
     dismissBanner: serial(dismissBanner),
-    importBackup: serial(importBackup),
+    importBackup: serial(importBackup, { prep: false }),
   };
 }

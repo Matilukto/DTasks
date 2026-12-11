@@ -240,7 +240,65 @@ test('a mutation on a new day still fills the gap before ensureDays runs', async
   await store.saveTask({ title: 'B', weekdays: ALL });
   await store.ensureDays();
   assert.deepEqual([...store.state.days.keys()].sort(), ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17']);
-  assert.deepEqual(titles(store.itemsFor('2026-12-15')), ['A', 'B']);
+  // B was created on the 17th, so it must not appear on the days that were filled in first.
+  assert.deepEqual(titles(store.itemsFor('2026-12-15')), ['A']);
+  assert.deepEqual(titles(store.itemsFor('2026-12-17')), ['A', 'B']);
+});
+
+test('ticking after the day rolls over works without ensureDays', async () => {
+  const { store } = await fresh();
+  const a = await store.saveTask({ title: 'A', weekdays: ALL });
+  now = new Date(2026, 11, 15, 4);
+  await store.toggleDone('2026-12-15', a.id);
+  assert.equal(store.itemsFor('2026-12-15')[0].done, true);
+  assert.equal(store.state.days.get('2026-12-14').items[0].done, false);
+});
+
+function failingPut(repo) {
+  let fail = false;
+  return { repo: { ...repo, put: async (...a) => { if (fail) throw new Error('disk'); return repo.put(...a); } }, arm: () => { fail = true; } };
+}
+
+test('saveTask leaves state unchanged when the write fails', async () => {
+  const mem = createMemoryRepo();
+  const f = failingPut(mem);
+  const { store } = await fresh(f.repo);
+  const t = await store.saveTask({ title: 'A', weekdays: ALL });
+  const before = JSON.stringify(store.state.tasks);
+  f.arm();
+  await assert.rejects(store.saveTask({ id: t.id, title: 'A2', weekdays: [0] }), /disk/);
+  await assert.rejects(store.saveTask({ title: 'New', weekdays: ALL }), /disk/);
+  assert.equal(JSON.stringify(store.state.tasks), before);
+});
+
+test('saveTag leaves state unchanged when the write fails', async () => {
+  const f = failingPut(createMemoryRepo());
+  const { store } = await fresh(f.repo);
+  const tag = await store.saveTag({ name: 'Home' });
+  const before = JSON.stringify(store.state.tags);
+  f.arm();
+  await assert.rejects(store.saveTag({ id: tag.id, name: 'Home2' }), /disk/);
+  await assert.rejects(store.saveTag({ name: 'Work' }), /disk/);
+  assert.equal(JSON.stringify(store.state.tags), before);
+});
+
+test('saveMeta (markBackedUp, dismissBanner) leaves state unchanged when the write fails', async () => {
+  const f = failingPut(createMemoryRepo());
+  const { store } = await fresh(f.repo);
+  const before = JSON.stringify(store.state.meta);
+  f.arm();
+  await assert.rejects(store.markBackedUp(), /disk/);
+  await assert.rejects(store.dismissBanner(), /disk/);
+  assert.equal(JSON.stringify(store.state.meta), before);
+});
+
+test('renaming a day item back to its original title removes the rename', async () => {
+  const { store } = await fresh();
+  const t = await store.saveTask({ title: 'Run', weekdays: ALL });
+  await store.renameForDay('2026-12-16', t.id, 'Jog');
+  assert.equal(store.state.overrides.get('2026-12-16').renamed[t.id], 'Jog');
+  await store.renameForDay('2026-12-16', t.id, '  Run ');
+  assert.equal(store.state.overrides.has('2026-12-16'), false);
 });
 
 test('importBackup normalises a meta without key', async () => {

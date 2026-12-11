@@ -49,7 +49,9 @@ export function parseBackup(text) {
 
 export function daysSince(iso, now) {
   if (!iso) return null;
-  return Math.floor((now.getTime() - new Date(iso).getTime()) / MS_PER_DAY);
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.floor((now.getTime() - then) / MS_PER_DAY);
 }
 
 export function needsBackupReminder(meta, now, todayKey) {

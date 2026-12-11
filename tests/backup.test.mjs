@@ -44,3 +44,8 @@ test('rejects missing or non-integer schemaVersion', () => {
     assert.equal(parseBackup(JSON.stringify({ ...buildBackup(data, now), schemaVersion: v })).error, 'Not a valid backup file');
   }
 });
+test('an unreadable backup date counts as never backed up', () => {
+  assert.equal(daysSince('garbage', now), null);
+  assert.equal(needsBackupReminder({ ...defaultMeta(), lastBackupAt: 'garbage' }, now, '2026-12-14'), true);
+  assert.equal(bannerText({ ...defaultMeta(), lastBackupAt: 'garbage' }, now), 'Back up your tasks · never backed up');
+});
