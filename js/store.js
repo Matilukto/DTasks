@@ -298,7 +298,7 @@ export function createStore(repo, clock = () => new Date()) {
   return {
     state, todayKey, itemsFor, customDates, exportData, subscribe,
     load: serial(loadInner, { prep: false }),
-    ensureDays: serial(ensureDays),
+    ensureDays: serial(ensureDays, { prep: false }),
     toggleDone: serial(toggleDone),
     renamePastItem: serial(renamePastItem),
     saveTask: serial(saveTask),

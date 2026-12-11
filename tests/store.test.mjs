@@ -311,3 +311,14 @@ test('importBackup normalises a meta without key', async () => {
   const { store: second } = await fresh(repo);
   assert.equal(second.state.meta.lastBackupAt, '2026-12-01T00:00:00.000Z');
 });
+
+test('ensureDays emits once after the day rolls over', async () => {
+  const { store } = await fresh();
+  await store.saveTask({ title: 'A', weekdays: ALL });
+  let n = 0;
+  store.subscribe(() => n++);
+  now = new Date(2026, 11, 15, 4);
+  await store.ensureDays();
+  assert.equal(n, 1);
+  assert.ok(store.state.days.has('2026-12-15'));
+});
