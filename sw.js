@@ -27,11 +27,12 @@ const FILES = [
   './js/ui/settings.js',
   './js/ui/sheet.js',
   './js/ui/task-sheet.js',
+  './js/ui/toast.js',
   './js/ui/today.js',
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
   self.skipWaiting();
 });
 

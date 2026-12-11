@@ -14,7 +14,7 @@ export function formatDay(key) {
 }
 
 export function renderDayEditor(root, store, nav, dateKey) {
-  const back = h('button', { type: 'button', class: 'back-link', onclick: () => nav.back() }, '‹ Plan');
+  const back = h('button', { type: 'button', class: 'back-link', onclick: () => nav.back() }, '‹ Back');
   if (dateKey < store.todayKey()) {
     root.replaceChildren(h('section', { class: 'plan' }, back,
       h('p', { class: 'empty' }, 'Past days can be fixed in History.')));

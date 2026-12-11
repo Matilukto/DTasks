@@ -14,6 +14,8 @@ You do not need to know how to program. Follow the steps below once to get it on
 6. **Open it once from the new icon while you are online.** This lets the app save itself on your phone.
 7. **Done.** From now on it works offline, even in airplane mode.
 
+Note: tasks you enter in Safari before Add to Home Screen do not carry over to the Home Screen app, because the two keep separate data. Set everything up from the icon.
+
 ## Backups
 
 Your tasks are stored only on your iPhone, so back them up.
@@ -30,7 +32,7 @@ When you change any app file, tell the phone there is a new version:
 
 1. Open `sw.js` and change `const VERSION = 'v1';` to the next number, for example `'v2'`.
 2. Upload (push) the changed files to GitHub the same way as before.
-3. On your iPhone, open the app **twice**. The first time downloads the update in the background, and the second time shows it.
+3. On your iPhone, swipe the app away in the app switcher and open it again. Do that twice: the first time downloads the update in the background, and the second time shows it.
 
 If you add a new file that the app needs, also add it to the `FILES` list in `sw.js`. (`npm test` checks this for you.)
 

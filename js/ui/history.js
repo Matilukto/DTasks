@@ -149,7 +149,7 @@ function dayView(root, store, nav, dateKey) {
         ? h('span', { class: titleCls }, item.title)
         : h('button', { type: 'button', class: `${titleCls} title-btn`, onclick: () => rename(item) }, item.title),
       tagChip(item, store.state.tags),
-      item.source === 'added' && h('span', { class: 'chip only' }, 'Today only'));
+      item.source === 'added' && h('span', { class: 'chip only' }, isToday ? 'Today only' : 'Added'));
   };
 
   root.replaceChildren(h('section', { class: 'history' },

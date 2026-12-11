@@ -2,6 +2,11 @@
 import { createStore } from './store.js';
 import { openIdbRepo } from './db.js';
 import { h } from './ui/dom.js';
+import { reportError } from './ui/toast.js';
+import * as today from './ui/today.js';
+import * as plan from './ui/plan.js';
+import * as history from './ui/history.js';
+import * as settings from './ui/settings.js';
 
 const TABS = [
   { id: 'today', label: 'Today' },
@@ -10,12 +15,7 @@ const TABS = [
   { id: 'settings', label: 'Settings' },
 ];
 
-const loaders = {
-  today: () => import('./ui/today.js'),
-  plan: () => import('./ui/plan.js'),
-  history: () => import('./ui/history.js'),
-  settings: () => import('./ui/settings.js'),
-};
+const modules = { today, plan, history, settings };
 
 function showError(err) {
   document.body.replaceChildren(h('main', { class: 'fatal' },
@@ -30,25 +30,25 @@ async function main() {
 
   const view = document.getElementById('view');
   const bar = document.getElementById('tabbar');
-  const history = [];
+  const stack = [];
   let current = { tab: 'today', params: {} };
 
   const nav = {
     go(tab, params = {}) {
-      history.push(current);
+      stack.push(current);
       current = { tab, params };
-      draw();
+      redraw();
     },
     back() {
-      current = history.pop() ?? { tab: 'today', params: {} };
-      draw();
+      current = stack.pop() ?? { tab: 'today', params: {} };
+      redraw();
     },
   };
 
   bar.replaceChildren(...TABS.map((t) => h('button', {
     type: 'button',
     dataset: { tab: t.id },
-    onclick: () => { history.length = 0; current = { tab: t.id, params: {} }; draw(); },
+    onclick: () => { stack.length = 0; current = { tab: t.id, params: {} }; redraw(); },
   }, t.label)));
 
   async function draw() {
@@ -58,19 +58,23 @@ async function main() {
       b.classList.toggle('active', active);
       if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
-    const mod = await loaders[tab]();
-    if (current.tab === tab) mod.render(view, store, nav, params);
+    if (current.tab === tab) modules[tab].render(view, store, nav, params);
   }
+  const redraw = () => draw().catch(reportError);
 
-  store.subscribe(draw);
+  store.subscribe(redraw);
+  const refreshDays = () => store.ensureDays().catch(reportError);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') store.ensureDays();
+    if (document.visibilityState === 'visible') refreshDays();
   });
+  window.addEventListener('pageshow', refreshDays);
+  window.addEventListener('focus', refreshDays);
   navigator.storage?.persist?.();
-  await draw();
+  await draw().catch(reportError);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 }
 
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 main().catch(showError);

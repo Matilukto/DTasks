@@ -1,6 +1,7 @@
 // Settings tab: backup, restore and tag management.
 import { buildBackup, backupFileName, parseBackup, daysSince } from '../backup.js';
 import { PALETTE, nextColor } from '../palette.js';
+import { dayKey, daysBetween } from '../dates.js';
 import { h } from './dom.js';
 import { openSheet } from './sheet.js';
 
@@ -47,8 +48,8 @@ async function doBackup(store) {
 }
 
 function lastBackupText(meta) {
-  const days = daysSince(meta.lastBackupAt, new Date());
-  if (days === null) return 'Never backed up';
+  if (daysSince(meta.lastBackupAt, new Date()) === null) return 'Never backed up';
+  const days = daysBetween(dayKey(new Date(meta.lastBackupAt), 0), dayKey(new Date(), 0));
   if (days <= 0) return 'Last backup: today';
   return days === 1 ? 'Last backup: 1 day ago' : `Last backup: ${days} days ago`;
 }
