@@ -117,3 +117,12 @@ h1 { font-size: 22px; margin: 2px 0 10px; }
 .btn-danger, .btn-quiet { width: 100%; min-height: 44px; margin-top: 8px; background: none; border: 0; }
 .btn-danger { color: var(--red); }
 .btn-quiet { color: var(--muted); }
+
+/* Custom days and day editor */
+.back-link { background: none; border: 0; color: var(--accent); min-height: 44px; padding: 0; font-size: 16px; }
+.title.struck { color: var(--muted); text-decoration: line-through; }
+.chip.skip { background: var(--red-bg); color: var(--red); }
+.add-link.muted { color: var(--muted); display: block; }
+.sheet-action { display: block; width: 100%; min-height: 48px; margin-top: 8px; border: 0; border-radius: 12px; background: #2a2a2e; font-size: 16px; }
+.sheet-action.danger { color: var(--red); }
+input[type="date"].field { color-scheme: dark; }
