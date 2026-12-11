@@ -41,7 +41,15 @@ export function render(root, store, nav) {
 
   const banner = needsBackupReminder(store.state.meta, now, today) && h('div', { class: 'banner' },
     h('span', {}, bannerText(store.state.meta, now)),
-    h('button', { type: 'button', class: 'btn', onclick: () => runBackup(store).catch((err) => alert(String(err?.message ?? err))) }, 'Back up now'),
+    h('button', {
+      type: 'button', class: 'btn',
+      onclick: async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try { await runBackup(store); } catch (err) { alert(String(err?.message ?? err)); }
+        btn.disabled = false;
+      },
+    }, 'Back up now'),
     h('button', { type: 'button', class: 'x', 'aria-label': 'Dismiss', onclick: () => store.dismissBanner() }, '×'));
 
   root.replaceChildren(h('section', { class: 'today' },

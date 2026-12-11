@@ -4,8 +4,21 @@ import { PALETTE, nextColor } from '../palette.js';
 import { h } from './dom.js';
 import { openSheet } from './sheet.js';
 
-// Share (or download) a backup file. Returns true once it is saved, false if the user cancelled.
+let backupInFlight = false;
+
+// Share (or download) a backup file. Returns true once it is saved, false if the user cancelled
+// or a backup is already in progress.
 export async function runBackup(store) {
+  if (backupInFlight) return false;
+  backupInFlight = true;
+  try {
+    return await doBackup(store);
+  } finally {
+    backupInFlight = false;
+  }
+}
+
+async function doBackup(store) {
   const now = new Date();
   const json = JSON.stringify(buildBackup(store.exportData(), now), null, 2);
   const name = backupFileName(now);
@@ -17,7 +30,7 @@ export async function runBackup(store) {
       await navigator.share({ files: [file], title: 'Daily Tasks backup' });
       saved = true;
     } catch (err) {
-      if (err?.name === 'AbortError') return false;
+      if (err?.name === 'AbortError' || err?.name === 'InvalidStateError') return false;
       // Any other share failure: fall through to a plain download so the backup is not lost.
     }
   }
