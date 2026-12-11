@@ -67,8 +67,10 @@ async function main() {
     if (document.visibilityState === 'visible') store.ensureDays();
   });
   navigator.storage?.persist?.();
-  // Service worker registration is added in Task 12.
   await draw();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 
 main().catch(showError);
