@@ -32,3 +32,15 @@ test('reminder rules', () => {
   assert.equal(bannerText(old, now), 'Back up your tasks · last backup 9 days ago');
   assert.equal(needsBackupReminder({ ...old, bannerDismissedOn: '2026-12-14' }, now, '2026-12-14'), false);
 });
+test('rejects non-object elements', () => {
+  const bad = { ...buildBackup(data, now), tasks: [null] };
+  assert.deepEqual(parseBackup(JSON.stringify(bad)), { ok: false, error: 'Not a valid backup file' });
+  assert.equal(parseBackup(JSON.stringify({ ...buildBackup(data, now), days: [5] })).error, 'Not a valid backup file');
+});
+test('rejects missing or non-integer schemaVersion', () => {
+  const { schemaVersion, ...noVersion } = buildBackup(data, now);
+  assert.equal(parseBackup(JSON.stringify(noVersion)).error, 'Not a valid backup file');
+  for (const v of ['abc', null, 0, -1, 1.5]) {
+    assert.equal(parseBackup(JSON.stringify({ ...buildBackup(data, now), schemaVersion: v })).error, 'Not a valid backup file');
+  }
+});

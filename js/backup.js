@@ -31,7 +31,11 @@ export function parseBackup(text) {
   if (!obj || typeof obj !== 'object' || obj.app !== APP_ID) return { ok: false, error: NOT_VALID };
   const { tags, tasks, overrides, days } = obj;
   if (![tags, tasks, overrides, days].every(Array.isArray)) return { ok: false, error: NOT_VALID };
-  if (obj.schemaVersion > SCHEMA_VERSION) return { ok: false, error: TOO_NEW };
+  const v = obj.schemaVersion;
+  if (!Number.isInteger(v) || v < 1) return { ok: false, error: NOT_VALID };
+  if (v > SCHEMA_VERSION) return { ok: false, error: TOO_NEW };
+  const isRecord = (x) => x !== null && typeof x === 'object';
+  if (![tags, tasks, overrides, days].every((a) => a.every(isRecord))) return { ok: false, error: NOT_VALID };
   return {
     ok: true,
     data: { tags, tasks, overrides, days, meta: obj.meta ?? defaultMeta() },
