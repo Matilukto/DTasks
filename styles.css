@@ -74,7 +74,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
   background: var(--orange-bg); color: var(--orange); border-radius: 12px; font-size: 13px;
 }
 .banner span { flex: 1; }
-.banner .btn { color: var(--orange); border-color: var(--orange); padding: 4px 10px; font-size: 13px; }
+.banner .btn { color: var(--orange); border-color: var(--orange); padding: 4px 10px; font-size: 13px; min-height: 44px; }
 .banner .x { background: none; border: 0; color: var(--orange); font-size: 20px; padding: 0 4px; }
 
 .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: flex-end; }
@@ -155,3 +155,10 @@ input[type="date"].field { color-scheme: dark; }
 .day-count { color: var(--muted); font-size: 16px; }
 .hit { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px 0 -12px -12px; width: 44px; margin-right: -12px; }
 .title-btn { background: none; border: 0; padding: 0; text-align: left; min-height: 44px; }
+
+/* Settings tab */
+.note.left { text-align: left; margin: 0 0 8px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; color: #141416; font-weight: 700; padding: 0; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #1c1c1e inset; }
+.swatch-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }

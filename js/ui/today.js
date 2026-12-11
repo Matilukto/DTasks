@@ -4,6 +4,7 @@ import { projectDays, currentStreak } from '../stats.js';
 import { needsBackupReminder, bannerText } from '../backup.js';
 import { h, tagChip } from './dom.js';
 import { onDoubleTap } from './doubletap.js';
+import { runBackup } from './settings.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,7 +41,7 @@ export function render(root, store, nav) {
 
   const banner = needsBackupReminder(store.state.meta, now, today) && h('div', { class: 'banner' },
     h('span', {}, bannerText(store.state.meta, now)),
-    h('button', { type: 'button', class: 'btn', onclick: () => nav.go('settings') }, 'Back up now'),
+    h('button', { type: 'button', class: 'btn', onclick: () => runBackup(store).catch((err) => alert(String(err?.message ?? err))) }, 'Back up now'),
     h('button', { type: 'button', class: 'x', 'aria-label': 'Dismiss', onclick: () => store.dismissBanner() }, '×'));
 
   root.replaceChildren(h('section', { class: 'today' },

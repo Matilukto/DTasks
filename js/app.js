@@ -14,17 +14,8 @@ const loaders = {
   today: () => import('./ui/today.js'),
   plan: () => import('./ui/plan.js'),
   history: () => import('./ui/history.js'),
-  // A later task replaces this with ./ui/settings.js.
-  settings: async () => placeholder('Settings'),
+  settings: () => import('./ui/settings.js'),
 };
-
-function placeholder(title) {
-  return {
-    render(root) {
-      root.replaceChildren(h('section', { class: 'placeholder' }, h('h1', {}, title), h('p', { class: 'empty' }, 'Coming soon')));
-    },
-  };
-}
 
 function showError(err) {
   document.body.replaceChildren(h('main', { class: 'fatal' },
