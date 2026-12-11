@@ -27,8 +27,8 @@ test('share success marks the backup', async () => {
   const store = fakeStore();
   assert.equal(await runBackup(store), true);
   assert.equal(store.marked, 1);
-  assert.equal(args.title, 'Daily Tasks backup');
-  assert.match(args.files[0].name, /^daily-tasks-backup-\d{4}-\d\d-\d\d\.json$/);
+  assert.equal(args.title, 'DTasks backup');
+  assert.match(args.files[0].name, /^dtasks-backup-\d{4}-\d\d-\d\d\.json$/);
 });
 
 test('AbortError records nothing and does not download', async () => {

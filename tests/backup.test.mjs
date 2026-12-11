@@ -12,7 +12,7 @@ test('round trip', () => {
   assert.deepEqual([r.summary.taskCount, r.summary.dayCount], [1, 1]);
 });
 test('file name uses calendar date', () => {
-  assert.equal(backupFileName(now), 'daily-tasks-backup-2026-12-15.json');
+  assert.equal(backupFileName(now), 'dtasks-backup-2026-12-15.json');
 });
 test('rejects bad files', () => {
   assert.deepEqual(parseBackup('nope'), { ok: false, error: 'Not a valid backup file' });

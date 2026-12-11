@@ -1,6 +1,6 @@
 {
-  "name": "Daily Tasks",
-  "short_name": "Tasks",
+  "name": "DTasks",
+  "short_name": "DTasks",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

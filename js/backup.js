@@ -18,7 +18,7 @@ export function buildBackup({ tags, tasks, overrides, days, meta }, now) {
 }
 
 export function backupFileName(now) {
-  return `daily-tasks-backup-${dayKey(now, 0)}.json`;
+  return `dtasks-backup-${dayKey(now, 0)}.json`;
 }
 
 export function parseBackup(text) {

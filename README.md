@@ -1,4 +1,4 @@
-# Daily Tasks
+# DTasks
 
 A simple daily to-do app for your iPhone. It lives on your Home Screen like a normal app and works without internet. Your tasks stay on your phone and are never sent anywhere.
 
@@ -6,7 +6,7 @@ You do not need to know how to program. Follow the steps below once to get it on
 
 ## Put it on your iPhone
 
-1. **Create a GitHub repository.** Sign in at github.com, click **New repository**, give it a name (for example `daily-tasks`), choose **Public**, and click **Create repository**.
+1. **Create a GitHub repository.** Sign in at github.com, click **New repository**, give it a name (for example `DTasks`), choose **Public**, and click **Create repository**.
 2. **Upload the files.** On the new repository's page click **uploading an existing file**, then drag in everything from this folder (the `js` and `icons` folders too, along with `index.html`, `sw.js` and the rest). Click **Commit changes**. The `tests`, `docs` and `tools` folders are not needed, but they do no harm if you upload them.
 3. **Turn on GitHub Pages.** In the repository go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, pick the branch **`main`** and the folder **`/ (root)`**, then click **Save**. After a minute or two the page shows your address, which looks like `https://<your-username>.github.io/<repo-name>/`.
 4. **Open the link in Safari on your iPhone.** It has to be **Safari**, not Chrome or another browser, or the install option will not appear.

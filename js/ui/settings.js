@@ -28,7 +28,7 @@ async function doBackup(store) {
   let saved = false;
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Daily Tasks backup' });
+      await navigator.share({ files: [file], title: 'DTasks backup' });
       saved = true;
     } catch (err) {
       if (err?.name === 'AbortError' || err?.name === 'InvalidStateError') return false;
