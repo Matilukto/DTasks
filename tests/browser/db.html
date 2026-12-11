@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>db test</title>
+<pre id="out">running…</pre>
+<script type="module">
+const out = document.getElementById('out');
+const NAME = 'daily-tasks-test';
+const eq = (a, b, what) => {
+  if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${what}: got ${JSON.stringify(a)} expected ${JSON.stringify(b)}`);
+};
+const deleteDb = (name) => new Promise((resolve, reject) => {
+  const req = indexedDB.deleteDatabase(name);
+  req.onsuccess = () => resolve();
+  req.onerror = () => reject(req.error);
+  req.onblocked = () => {}; // wait: success fires once the other connections close
+});
+const byKey = (k) => (a, b) => (a[k] < b[k] ? -1 : 1);
+
+try {
+  const { openIdbRepo } = await import('../../js/db.js');
+  const { createStore } = await import('../../js/store.js');
+  await deleteDb(NAME);
+  const repo = await openIdbRepo(NAME);
+
+  const samples = {
+    tags: { id: 't1', name: 'Home', color: '#34a26b' },
+    tasks: { id: 'k1', title: 'Water plants', weekdays: [0, 2], tagId: 't1', order: 0 },
+    overrides: { date: '2026-01-02', skipped: ['k1'], renamed: {}, added: [] },
+    days: { date: '2026-01-02', items: [{ id: 'k1', title: 'Water plants', done: true }] },
+    meta: { key: 'meta', lastBackup: null },
+  };
+  for (const [store, rec] of Object.entries(samples)) {
+    eq(await repo.getAll(store), [], `${store} starts empty`);
+    await repo.put(store, rec);
+    eq(await repo.getAll(store), [rec], `${store} round trip`);
+    await repo.put(store, rec);
+    eq((await repo.getAll(store)).length, 1, `${store} put upserts`);
+  }
+  await repo.remove('tasks', 'k1');
+  eq(await repo.getAll('tasks'), [], 'remove');
+  await repo.remove('tasks', 'missing'); // no throw
+
+  await repo.replaceAll({
+    tags: [{ id: 'a', name: 'A', color: '#111111' }, { id: 'b', name: 'B', color: '#222222' }],
+    tasks: [{ id: 'x', title: 'X', weekdays: [1], tagId: null, order: 0 }],
+    overrides: [],
+    days: [{ date: '2026-02-01', items: [] }],
+    meta: { key: 'meta', lastBackup: '2026-02-01' },
+  });
+  eq((await repo.getAll('tags')).sort(byKey('id')).map((t) => t.id), ['a', 'b'], 'replaceAll tags');
+  eq((await repo.getAll('tasks')).map((t) => t.id), ['x'], 'replaceAll tasks');
+  eq(await repo.getAll('overrides'), [], 'replaceAll cleared overrides');
+  eq((await repo.getAll('days')).map((d) => d.date), ['2026-02-01'], 'replaceAll days');
+  eq(await repo.getAll('meta'), [{ key: 'meta', lastBackup: '2026-02-01' }], 'replaceAll meta');
+  await repo.replaceAll({ tags: [], tasks: [], overrides: [], days: [], meta: null });
+  eq(await repo.getAll('meta'), [], 'replaceAll with no meta clears it');
+
+  // Task 5 scenario across a fresh connection
+  await repo.replaceAll({ tags: [], tasks: [], overrides: [], days: [], meta: null });
+  const s1 = createStore(repo);
+  await s1.load();
+  await s1.saveTask({ title: 'Persisted task', weekdays: [0, 1, 2, 3, 4, 5, 6] });
+  const repo2 = await openIdbRepo(NAME);
+  const s2 = createStore(repo2);
+  await s2.load();
+  eq(s2.state.tasks.map((t) => t.title), ['Persisted task'], 'fresh store sees saved task');
+
+  repo.close?.();
+  repo2.close?.();
+  await deleteDb(NAME);
+  out.textContent = 'PASS';
+} catch (e) {
+  out.textContent = 'FAIL: ' + (e && e.message ? e.message : e);
+}
+</script>
