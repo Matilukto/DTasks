@@ -26,9 +26,12 @@ function showError(err) {
 
 async function main() {
   applyTheme();
-  const store = createStore(await openIdbRepo());
+  // On a local dev server only, ?db=<name> opens a separate database (used by tests/e2e).
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const testDb = isLocal ? new URLSearchParams(location.search).get('db') : null;
+  const store = createStore(await openIdbRepo(testDb || undefined));
   await store.load();
-  if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__store = store;
+  if (isLocal) window.__store = store;
 
   const view = document.getElementById('view');
   const bar = document.getElementById('tabbar');

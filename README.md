@@ -41,3 +41,10 @@ If you add a new file that the app needs, also add it to the `FILES` list in `sw
 - `npm test` runs the unit tests (Node 20 or later, nothing to install).
 - `node tools/serve.mjs 8080` serves the app at http://localhost:8080/.
 - `node tools/make-icons.mjs` regenerates the icons in `icons/`.
+
+## For developers: running the tests
+
+- Unit tests: `npm test`
+- End-to-end and screen-size tests: run `node tools/serve.mjs 8080`, then open
+  `http://localhost:8080/tests/e2e/?run` in a browser. It drives the real app in frames from
+  320px phones to 1440px desktops, using throwaway databases, so your own tasks are untouched.
