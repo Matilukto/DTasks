@@ -7,8 +7,9 @@ import { onDoubleTap } from './doubletap.js';
 import { formatDay } from './day-editor.js';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const NEUTRAL = '#26262a';
-const GREEN = ['#2a2a2e', '#1d4a33', '#257a4f', '#34a26b'];
+// Theme colours from styles.css, so the calendar follows dark and light mode.
+const NEUTRAL = 'var(--cell)';
+const GREEN = ['var(--cell-0)', 'var(--g1)', 'var(--g2)', 'var(--g3)'];
 
 function monthLabel(month) {
   const [y, m] = month.split('-').map(Number);
@@ -24,10 +25,10 @@ function hexRgba(color, alpha) {
 function cellStyle(level, color) {
   if (level === null) return { background: NEUTRAL };
   if (color) {
-    if (level === 0) return { background: '#2a2a2e', border: `1px solid ${color}` };
+    if (level === 0) return { background: 'var(--cell-0)', border: `1px solid ${color}` };
     return { background: level === 3 ? color : hexRgba(color, level === 1 ? 0.35 : 0.6) };
   }
-  if (level === 0) return { background: GREEN[0], border: '1px solid #f07070' };
+  if (level === 0) return { background: GREEN[0], border: '1px solid var(--red)' };
   return { background: GREEN[level] };
 }
 

@@ -3,6 +3,7 @@ import { createStore } from './store.js';
 import { openIdbRepo } from './db.js';
 import { h, icon } from './ui/dom.js';
 import { reportError } from './ui/toast.js';
+import { applyTheme } from './ui/theme.js';
 import * as today from './ui/today.js';
 import * as plan from './ui/plan.js';
 import * as history from './ui/history.js';
@@ -24,6 +25,7 @@ function showError(err) {
 }
 
 async function main() {
+  applyTheme();
   const store = createStore(await openIdbRepo());
   await store.load();
   if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__store = store;

@@ -1,7 +1,6 @@
 // Task edit sheet. {task} edits a daily task; {dateKey} adds a one-off task for that day.
 import { h } from './dom.js';
 import { openSheet } from './sheet.js';
-import { tagBg } from '../palette.js';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_LABELS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -65,8 +64,8 @@ export function openTaskSheet(store, { task = null, dateKey = null } = {}) {
       h('button', { type: 'button', class: `pick${st.tagId == null ? ' on' : ''}`, onclick: () => { st.tagId = null; draw(); } }, 'None'),
       ...tags.map((t) => h('button', {
         type: 'button',
-        class: `pick${st.tagId === t.id ? ' on' : ''}`,
-        style: { color: t.color, background: tagBg(t.color), borderColor: st.tagId === t.id ? t.color : 'transparent' },
+        class: `pick tag${st.tagId === t.id ? ' on' : ''}`,
+        style: `--tag:${t.color}`,
         onclick: () => { st.tagId = t.id; draw(); },
       }, t.name)),
       h('button', { type: 'button', class: 'pick new', onclick: newTag }, '+ New tag'),

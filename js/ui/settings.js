@@ -4,6 +4,7 @@ import { PALETTE, nextColor } from '../palette.js';
 import { dayKey, daysBetween } from '../dates.js';
 import { h, tagChip } from './dom.js';
 import { openSheet } from './sheet.js';
+import { getThemeChoice, setThemeChoice } from './theme.js';
 
 let backupInFlight = false;
 
@@ -142,8 +143,17 @@ export function render(root, store) {
 
   const tags = store.state.tags.filter((t) => !t.deletedAt);
 
+  const themeChoice = getThemeChoice();
+  const themeBtn = (id, label) => h('button', {
+    type: 'button', class: themeChoice === id ? 'on' : '', 'aria-pressed': String(themeChoice === id),
+    onclick: () => { setThemeChoice(id); render(root, store); },
+  }, label);
+
   root.replaceChildren(h('section', { class: 'settings' },
     h('h1', {}, 'Settings'),
+    h('div', { class: 'lbl' }, 'Appearance'),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Appearance' },
+      themeBtn('dark', 'Dark'), themeBtn('light', 'Light'), themeBtn('system', 'Match iPhone')),
     h('div', { class: 'lbl' }, 'Backup'),
     h('div', { class: 'card backup-card' },
       h('p', { class: `backup-status${store.state.meta.lastBackupAt ? '' : ' warn'}` }, lastBackupText(store.state.meta)),

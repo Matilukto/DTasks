@@ -28,6 +28,7 @@ const FILES = [
   './js/ui/sheet.js',
   './js/ui/task-sheet.js',
   './js/ui/toast.js',
+  './js/ui/theme.js',
   './js/ui/today.js',
 ];
 

@@ -1,5 +1,4 @@
 // Tiny element builder and shared widgets.
-import { tagBg } from '../palette.js';
 
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
@@ -27,7 +26,8 @@ export function tagChip(item, tags) {
   const name = live ? live.name : item.tagName;
   const color = live ? live.color : item.tagColor;
   if (!name || !color) return null;
-  return h('span', { class: 'chip', style: { background: tagBg(color), color } }, name);
+  // Colour arrives as --tag; the stylesheet derives text and background per theme.
+  return h('span', { class: 'chip tag', style: `--tag:${color}` }, name);
 }
 
 // SVG element builder (attributes only, no event props).

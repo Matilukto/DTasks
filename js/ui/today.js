@@ -44,18 +44,19 @@ function row(item, today, store) {
     type: 'button',
     'aria-label': `${item.done ? 'Untick' : 'Tick'} ${item.title} (double-tap)`,
   }, item.done ? '✓' : '');
-  const hit = h('span', { class: 'hit' }, circle);
-  onDoubleTap(hit, () => {
+  // The whole row is the double-tap target, so a tick doesn't depend on hitting the circle.
+  const li = h('li', { class: 'task tappable' },
+    h('span', { class: 'hit' }, circle),
+    h('span', { class: `title${item.done ? ' done' : ''}` }, item.title),
+    tagChip(item, store.state.tags),
+    item.source === 'added' && h('span', { class: 'chip only' }, 'Today only'));
+  onDoubleTap(li, () => {
     circle.classList.add('pop');
     store.toggleDone(today, item.id)
       .then(() => { ignoreTapsUntil = Date.now() + TICK_GUARD_MS; })
       .catch(reportError);
   });
-  return h('li', { class: 'task' },
-    hit,
-    h('span', { class: `title${item.done ? ' done' : ''}` }, item.title),
-    tagChip(item, store.state.tags),
-    item.source === 'added' && h('span', { class: 'chip only' }, 'Today only'));
+  return li;
 }
 
 export function render(root, store, nav) {
