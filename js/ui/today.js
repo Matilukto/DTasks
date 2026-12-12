@@ -2,17 +2,35 @@
 import { sortForToday } from '../plan.js';
 import { projectDays, currentStreak } from '../stats.js';
 import { needsBackupReminder, bannerText } from '../backup.js';
-import { h, tagChip } from './dom.js';
+import { h, svg, tagChip } from './dom.js';
 import { onDoubleTap } from './doubletap.js';
 import { runBackup } from './settings.js';
 import { reportError } from './toast.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-function dateLabel(key) {
+function dateParts(key) {
   const [y, m, d] = key.split('-').map(Number);
-  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${d} ${MONTHS[m - 1]}`;
+  return { weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()], date: `${d} ${MONTHS[m - 1]}` };
+}
+
+// Progress ring: a track and, once something is done, a round-capped arc.
+const R = 74;
+const C = 2 * Math.PI * R;
+function ring(done, total) {
+  const allDone = total > 0 && done === total;
+  return h('div', { class: `ring${allDone ? ' full' : ''}`, role: 'img', 'aria-label': `${done} of ${total} done` },
+    svg('svg', { viewBox: '0 0 180 180', 'aria-hidden': 'true' },
+      svg('circle', { class: 'ring-track', cx: 90, cy: 90, r: R }),
+      done > 0 && svg('circle', {
+        class: 'ring-arc', cx: 90, cy: 90, r: R,
+        'stroke-dasharray': `${(done / total) * C} ${C}`, transform: 'rotate(-90 90 90)',
+      })),
+    h('div', { class: 'ring-in' },
+      allDone
+        ? h('b', { class: 'ring-done' }, 'All done')
+        : [h('b', {}, String(done)), h('small', {}, `of ${total} done`)]));
 }
 
 // After a tick the row jumps to the bottom and the next one slides under the finger, so
@@ -46,7 +64,7 @@ export function render(root, store, nav) {
   const items = sortForToday(store.itemsFor(today));
   const done = items.filter((i) => i.done).length;
   const streak = currentStreak(projectDays([...store.state.days.values()]), today);
-  const pct = items.length ? (done / items.length) * 100 : 0;
+  const { weekday, date } = dateParts(today);
 
   const banner = needsBackupReminder(store.state.meta, now, today) && h('div', { class: 'banner' },
     h('span', {}, bannerText(store.state.meta, now)),
@@ -70,10 +88,15 @@ export function render(root, store, nav) {
   root.replaceChildren(h('section', { class: 'today' },
     banner,
     h('header', { class: 'today-head' },
-      h('div', { class: 'date' }, dateLabel(today)),
-      h('div', { class: 'ring', style: `--pct:${pct}%` },
-        h('div', { class: 'ring-in' }, `${done}/${items.length}`)),
-      h('div', { class: 'streak' }, `🔥 ${streak}-day streak`),
+      h('div', { class: 'today-top' },
+        h('div', {},
+          h('h1', { class: 'big' }, weekday),
+          h('div', { class: 'date' }, date)),
+        h('div', { class: `streak${streak > 0 ? ' on' : ''}` },
+          h('span', { 'aria-hidden': 'true' }, '🔥'),
+          h('b', {}, String(streak)),
+          h('span', {}, 'day streak'))),
+      items.length > 0 && ring(done, items.length),
       h('button', { type: 'button', class: 'btn', onclick: () => nav.go('plan', { day: today }) }, 'Edit today')),
     items.length
       ? list

@@ -2,7 +2,7 @@
 import { buildBackup, backupFileName, parseBackup, daysSince } from '../backup.js';
 import { PALETTE, nextColor } from '../palette.js';
 import { dayKey, daysBetween } from '../dates.js';
-import { h } from './dom.js';
+import { h, tagChip } from './dom.js';
 import { openSheet } from './sheet.js';
 
 let backupInFlight = false;
@@ -145,17 +145,19 @@ export function render(root, store) {
   root.replaceChildren(h('section', { class: 'settings' },
     h('h1', {}, 'Settings'),
     h('div', { class: 'lbl' }, 'Backup'),
-    h('p', { class: 'note left' }, lastBackupText(store.state.meta)),
-    h('button', { type: 'button', class: 'sheet-action', onclick: () => run(() => runBackup(store)) }, 'Back up now'),
-    h('button', { type: 'button', class: 'sheet-action', onclick: () => fileInput.click() }, 'Restore from backup'),
+    h('div', { class: 'card backup-card' },
+      h('p', { class: `backup-status${store.state.meta.lastBackupAt ? '' : ' warn'}` }, lastBackupText(store.state.meta)),
+      h('p', { class: 'backup-hint' }, 'Your tasks live only on this phone. Save a backup to Files or iCloud now and then.'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: () => run(() => runBackup(store)) }, 'Back up now'),
+      h('button', { type: 'button', class: 'btn-quiet', onclick: () => fileInput.click() }, 'Restore from backup')),
     fileInput,
     errorEl,
     h('div', { class: 'lbl' }, 'Tags'),
     tags.length
       ? h('ul', { class: 'plan-list' }, tags.map((t) => h('li', {},
-        h('button', { type: 'button', class: 'tag-row', onclick: () => openTagSheet(store, t) },
-          h('span', { class: 'swatch-dot', style: { background: t.color } }),
-          h('span', {}, t.name)))))
+        h('button', { type: 'button', class: 'plan-row', 'aria-label': `Edit tag ${t.name}`, onclick: () => openTagSheet(store, t) },
+          h('span', { class: 'title' }, tagChip({ tagId: t.id }, store.state.tags)),
+          h('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))))
       : h('p', { class: 'empty small' }, 'No tags yet'),
     h('button', { type: 'button', class: 'add-link', onclick: () => openTagSheet(store) }, '+ New tag')));
 }

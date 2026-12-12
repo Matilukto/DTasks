@@ -76,7 +76,7 @@ function overview(root, store, nav, params) {
   root.replaceChildren(h('section', { class: 'history' },
     h('h1', {}, 'History'),
     stats(projected, today),
-    h('div', { class: 'lbl' }, 'By tag · this month'),
+    h('div', { class: 'lbl' }, 'This month by tag'),
     summaries.length
       ? summaries.map(({ tag, percent }) => h('button', {
         type: 'button', class: 'tag-row', onclick: () => nav.go('history', { tagId: tag.id }),

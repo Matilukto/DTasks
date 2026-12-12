@@ -1,5 +1,5 @@
 // Service worker: makes the app work offline. Bump VERSION to ship a new release.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'daily-tasks-' + VERSION;
 
 // Every file the app loads at runtime (keep in step with js/; tests/sw-files.test.mjs checks it).

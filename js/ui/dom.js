@@ -29,3 +29,22 @@ export function tagChip(item, tags) {
   if (!name || !color) return null;
   return h('span', { class: 'chip', style: { background: tagBg(color), color } }, name);
 }
+
+// SVG element builder (attributes only, no event props).
+const SVG_NS = 'http://www.w3.org/2000/svg';
+export function svg(tag, attrs = {}, ...children) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value != null && value !== false) el.setAttribute(key, value);
+  }
+  children.flat().forEach((c) => c && el.append(c));
+  return el;
+}
+
+// Line icon on a 24px grid; `shapes` is a list of [tag, attrs].
+export function icon(shapes) {
+  return svg('svg', {
+    viewBox: '0 0 24 24', width: 24, height: 24, fill: 'none', stroke: 'currentColor',
+    'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  }, shapes.map(([tag, attrs]) => svg(tag, attrs)));
+}
